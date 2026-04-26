@@ -1,0 +1,20 @@
+{
+    "TOP_ctl": [
+        "TOP_ctl",
+        "z8j0x",
+        "module",
+        1
+    ],
+    "scan_dff": [
+        "scan_dff",
+        "PMpaD",
+        "module",
+        2
+    ],
+    "...MASTER...": [
+        "SIM",
+        "amcQw",
+        "module",
+        3
+    ]
+}

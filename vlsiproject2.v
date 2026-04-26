@@ -9,24 +9,18 @@ module bist_hardware(clk,rst,bistmode,bistpass,bistdone,cut_scanmode,
   output  [3:0]  cut_sdi;
   input   [3:0]  cut_sdo;
 
-  // -------------------------------------------------------
-  // Registers
-  // -------------------------------------------------------
+  //registers
   reg         bistdone;
   reg         bistpass;
   reg         cut_scanmode;
-  reg         active;          // BIST session is running
+  reg         active;          //bist session is running
 
-  reg [15:0]  lfsr;            // pseudo-random pattern generator
-  reg [15:0]  misr;            // multiple-input signature register
-  reg [5:0]   shift_count;     // counts shift cycles (0 to 57)
-  reg [11:0]  pattern_count;   // counts patterns (0 to 2999)
+  reg [15:0]  lfsr;            //pseudo-random pattern generator
+  reg [15:0]  misr;            //multiple-input signature register
+  reg [5:0]   shift_count;     //counts shift cycles 0 to 57
+  reg [11:0]  pattern_count;   //counts patterns 0 to 2999
 
-  // -------------------------------------------------------
-  // LFSR -> feeds scan chain inputs
-  // Primitive polynomial: x^16 + x^5 + x^4 + x^3 + 1
-  // Tap 4 different bits for the 4 scan chain inputs
-  // -------------------------------------------------------
+
   wire lfsr_feedback = lfsr[15] ^ lfsr[4] ^ lfsr[3] ^ lfsr[2];
 
   assign #1 cut_sdi[0] = lfsr[0];
@@ -34,21 +28,9 @@ module bist_hardware(clk,rst,bistmode,bistpass,bistdone,cut_scanmode,
   assign #1 cut_sdi[2] = lfsr[10];
   assign #1 cut_sdi[3] = lfsr[15];
 
-  // -------------------------------------------------------
-  // Parameters
-  // -------------------------------------------------------
-  parameter SCAN_LEN    = 58;     // longest scan chain length
-  parameter NUM_PATTERNS = 3000;  // number of test patterns
+  parameter SCAN_LEN    = 58;     
+  parameter NUM_PATTERNS = 3000;  
 
-  // -------------------------------------------------------
-  // BIST Controller FSM
-  // -------------------------------------------------------
-  // States:
-  //   IDLE    - waiting for rst+bistmode
-  //   SHIFT   - shifting pattern into scan chains (scanmode=1)
-  //   CAPTURE - one cycle with scanmode=0 to capture response
-  //   DONE    - testing complete, results available
-  // -------------------------------------------------------
   reg [1:0] state;
   parameter IDLE    = 2'd0;
   parameter SHIFT   = 2'd1;
@@ -63,13 +45,12 @@ module bist_hardware(clk,rst,bistmode,bistpass,bistdone,cut_scanmode,
       bistpass      <= 0;
       cut_scanmode  <= 0;
       active        <= 0;
-      lfsr          <= 16'hACE1;   // non-zero seed
-      misr          <= 16'h0000;   // start MISR at 0
+      lfsr          <= 16'hACE1;   
+      misr          <= 16'h0000;   
       shift_count   <= 0;
       pattern_count <= 0;
 
       if (bistmode) begin
-        // rst + bistmode together initiates BIST
         active <= 1;
       end
 
@@ -77,18 +58,14 @@ module bist_hardware(clk,rst,bistmode,bistpass,bistdone,cut_scanmode,
       case (state)
 
         IDLE: begin
-          // Start shifting the first pattern
           state        <= SHIFT;
           cut_scanmode <= 1;
           shift_count  <= 0;
         end
 
         SHIFT: begin
-          // Shift LFSR
           lfsr <= {lfsr[14:0], lfsr_feedback};
 
-          // Compact response into MISR (XOR scan-out into MISR with feedback)
-          // MISR feedback uses same polynomial: x^16 + x^5 + x^4 + x^3 + 1
           misr[15] <= misr[14];
           misr[14] <= misr[13];
           misr[13] <= misr[12];
@@ -109,22 +86,17 @@ module bist_hardware(clk,rst,bistmode,bistpass,bistdone,cut_scanmode,
           shift_count <= shift_count + 1;
 
           if (shift_count == SCAN_LEN - 1) begin
-            // Done shifting this pattern, go to capture
             cut_scanmode <= 0;
             state        <= CAPTURE;
           end
         end
 
         CAPTURE: begin
-          // One system clock cycle with scanmode=0
-          // CUT captures new values into flip-flops
           pattern_count <= pattern_count + 1;
 
           if (pattern_count == NUM_PATTERNS - 1) begin
-            // All patterns applied, go to done
             state <= DONE;
           end else begin
-            // Start shifting next pattern
             cut_scanmode <= 1;
             shift_count  <= 0;
             state        <= SHIFT;
@@ -132,11 +104,10 @@ module bist_hardware(clk,rst,bistmode,bistpass,bistdone,cut_scanmode,
         end
 
         DONE: begin
-          // Compare MISR signature to golden value
           if (misr == 16'h4eab)
-            bistpass <= 1;  // fault-free: signature matches
+            bistpass <= 1;  //fault-free signature matches
           else
-            bistpass <= 0;  // faulty: signature mismatch
+            bistpass <= 0;  //faulty signature mismatch
           bistdone <= 1;
           active   <= 0;
         end
